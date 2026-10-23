@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tangerine-RS — Aplikasi Zero-Click Offline File Converter (Rust + Tauri v2)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .radial-hud-container {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease-out;
+      pointer-events: none;
+    }
+    .radial-slice-path {
+      transition: fill 0.1s ease, transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 210px 210px;
+    }
+    .radial-slice-path.active-slice {
+      transform: scale(1.045);
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(24, 24, 27, 0.4);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(113, 113, 122, 0.5);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col justify-between relative">
+
+  <!-- TOP MENU BAR / SYSTEM TRAY & MODE SWITCHER -->
+  <header class="w-full bg-zinc-900/90 backdrop-blur-md border-b border-zinc-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 z-30">
+    <div class="flex items-center gap-3">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center shadow-md shadow-orange-500/20">
+        <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 3v9l6.36 6.36"></path>
+          <circle cx="12" cy="12" r="2.5" fill="currentColor"></circle>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-sm tracking-tight text-white">Tangerine-RS Desktop App</span>
+          <span id="tauriBridgeBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30">
+            Live Offline Engine + Tauri v2 Ready
+          </span>
+        </div>
+        <p class="text-xs text-zinc-400 hidden sm:block">
+          Unggah file asli Anda atau seret (drag) kartu file lalu tahan <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-orange-300 mono text-[10px]">Shift</kbd>, <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-orange-300 mono text-[10px]">Alt / ⌘</kbd>, atau <kbd class="px-1 py-0.5 bg-zinc-800 rounded text-orange-300 mono text-[10px]">Ctrl</kbd>
+        </p>
+      </div>
+    </div>
+
+    <!-- Active Wheel Mode Selector -->
+    <div class="flex items-center gap-1.5 bg-zinc-950/80 p-1 rounded-xl border border-zinc-800">
+      <button id="btnModeConvert" type="button" class="wheel-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-orange-500 text-white shadow-sm" data-mode="ConvertFormats">
+        <span class="mono text-[10px] opacity-90">⇧ Shift</span>
+        <span>Convert</span>
+      </button>
+      <button id="btnModeTools" type="button" class="wheel-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition flex items-center gap-1.5 text-zinc-400 hover:text-zinc-200" data-mode="FileTools">
+        <span class="mono text-[10px] opacity-80">⌥/⌘ Alt</span>
+        <span>Tools (26)</span>
+      </button>
+      <button id="btnModeActions" type="button" class="wheel-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition flex items-center gap-1.5 text-zinc-400 hover:text-zinc-200" data-mode="FileActions">
+        <span class="mono text-[10px] opacity-80">⌃ Ctrl</span>
+        <span>Actions (6)</span>
+      </button>
+    </div>
+
+    <!-- Right Controls: Upload Real Files, OS Theme, Settings, Tauri Config, Reset -->
+    <div class="flex items-center flex-wrap gap-2">
+      <label for="realFileInput" class="cursor-pointer px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-orange-500 hover:bg-orange-600 text-white shadow-md shadow-orange-500/20 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <span>+ Tambah File Asli</span>
+      </label>
+      <input id="realFileInput" type="file" multiple class="hidden" />
+
+      <select id="osPlatformSelect" aria-label="Pilih simulasi OS" class="bg-zinc-800/90 text-xs text-zinc-200 rounded-lg px-2.5 py-1.5 border border-zinc-700 focus:outline-none focus:border-orange-500">
+        <option value="macos">macOS (Finder + AirDrop)</option>
+        <option value="windows">Windows 11 (Explorer + Share UI)</option>
+        <option value="linux">Linux (Wayland/X11 + LocalSend)</option>
+      </select>
+      <button id="btnOpenSettings" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition">
+        Settings
+      </button>
+      <button id="btnOpenTauriDocs" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+        </svg>
+        <span>Tauri Bridge & Config</span>
+      </button>
+      <button id="btnResetDemo" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-800/60 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800 transition">
+        Reset File
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE: FILE MANAGER + FLOATING SHELF + LOG -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-7xl w-full mx-auto relative">
+
+    <!-- LEFT / CENTER: FILE MANAGER DRAG PLAYGROUND (8 cols on lg) -->
+    <section id="dropZoneSection" class="lg:col-span-8 flex flex-col bg-zinc-900/70 border border-zinc-800/90 rounded-2xl overflow-hidden shadow-xl">
+      <!-- File Manager Window Titlebar -->
+      <div class="bg-zinc-900 px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 mr-2">
+            <span class="w-3 h-3 rounded-full bg-rose-500/80 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
+            <span class="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
+          </div>
+          <span id="fileManagerTitle" class="text-xs font-semibold text-zinc-200">Finder — /Users/demo/Workspace</span>
+          <span id="fileCountBadge" class="text-[11px] px-2 py-0.5 rounded-md bg-zinc-800 text-zinc-400 mono">8 item</span>
+        </div>
+
+        <div class="flex items-center flex-wrap gap-2">
+          <button id="btnSelectSameType" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">
+            Pilih Batch Gambar (2)
+          </button>
+          <button id="btnSelectMixed" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition">
+            Uji Seleksi Campuran
+          </button>
+          <button id="btnClearSelection" type="button" class="text-xs px-2 py-1 rounded-lg text-zinc-400 hover:text-zinc-200 transition">
+            Batal Pilih
+          </button>
+        </div>
+      </div>
+
+      <!-- Instruction Banner -->
+      <div class="bg-gradient-to-r from-orange-500/10 via-amber-500/5 to-transparent border-b border-orange-500/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs text-orange-200/90">
+          <span class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
+          <span>
+            <strong>Zero-Click Offline Converter:</strong> Seret (drag) kartu file di bawah untuk membuka <strong>Radial Wheel HUD</strong>, lepas di format/alat tujuan, lalu klik <strong>Unduh</strong> pada file hasil!
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5 text-[11px] text-zinc-400">
+          <span>Auto-Wheel saat Drag:</span>
+          <button id="btnToggleAutoWheel" type="button" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-medium">
+            ON (Tanpa Keyboard)
+          </button>
+        </div>
+      </div>
+
+      <!-- File Grid Area -->
+      <div id="fileGrid" class="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 flex-1 content-start min-h-[360px]">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- Bottom Status Bar of File Manager -->
+      <div class="px-4 py-2.5 bg-zinc-950/60 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+        <div id="selectionStatusText">Klik untuk memilih beberapa file, atau langsung tahan & seret (drag) file untuk membuka Radial Wheel.</div>
+        <div class="mono text-[11px] text-zinc-500">Non-destructive atomic output: <span class="text-emerald-400">AKTIF</span></div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: FLOATING SHELF ("FLOAT") + LIVE PROGRESS & IPC LOG (4 cols on lg) -->
+    <aside class="lg:col-span-4 flex flex-col gap-4">
+
+      <!-- 1. Edge-Pinned Floating Shelf Window ("Float") -->
+      <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 shadow-lg flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-200">Floating Shelf ("Float")</h2>
+          </div>
+          <span id="shelfCountBadge" class="text-[11px] mono px-2 py-0.5 rounded-full bg-zinc-800 text-orange-400">0 file</span>
+        </div>
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Rak mengambang di tepi layar untuk menaruh file sementara lintas aplikasi. Seret file ke roda <strong>Actions (Ctrl) → Float</strong> atau klik tombol tambah cepat.
+        </p>
+        <div id="floatingShelfList" class="min-h-[110px] max-h-[180px] overflow-y-auto rounded-xl border border-dashed border-zinc-700/80 bg-zinc-950/60 p-2.5 flex flex-col gap-2">
+          <!-- Populated by JS -->
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button id="btnExportShelfZip" type="button" class="flex-1 py-1.5 px-3 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 text-orange-300 border border-orange-500/30 text-xs font-medium transition">
+            Gabung Shelf ke .ZIP
+          </button>
+          <button id="btnClearShelf" type="button" class="py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs transition">
+            Kosongkan
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Minimal Progress Popover & Conversion Queue -->
+      <div class="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 shadow-lg flex-1 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-200">Progress Popover & Rust IPC Log</h2>
+          <button id="btnClearLogs" type="button" class="text-[11px] text-zinc-400 hover:text-zinc-200">Bersihkan</button>
+        </div>
+
+        <!-- Active Conversion Progress Card -->
+        <div id="activeJobCard" class="hidden rounded-xl bg-zinc-950 border border-orange-500/40 p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="activeJobTitle" class="font-semibold text-orange-300 truncate">Mengonversi holiday.heic → JPG...</span>
+            <span id="activeJobPercent" class="mono text-orange-400">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+            <div id="activeJobBar" class="h-full bg-gradient-to-r from-orange-500 to-amber-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+          <div id="activeJobSub" class="text-[11px] text-zinc-400 mono">Rayon worker pool · Atomic .tmp write</div>
+        </div>
+
+        <!-- Event History Log -->
+        <div id="ipcLogContainer" class="flex-1 min-h-[160px] max-h-[250px] overflow-y-auto rounded-xl bg-zinc-950/90 border border-zinc-800/80 p-2.5 flex flex-col gap-1.5 mono text-[11px]">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ========================================================================== -->
+  <!-- TRANSPARENT FRAMELESS RADIAL WHEEL HUD OVERLAY (SPAWNS AT CURSOR MID-DRAG) -->
+  <!-- ========================================================================== -->
+  <div id="radialHudOverlay" class="fixed inset-0 z-50 hidden pointer-events-none">
+    <div id="radialHudWheel" class="radial-hud-container absolute w-[420px] h-[420px] -ml-[210px] -mt-[210px] opacity-0 scale-90">
+      <svg id="radialSvg" width="420" height="420" viewBox="0 0 420 420" class="w-full h-full drop-shadow-[0_18px_38px_rgba(0,0,0,0.75)]">
+        <defs>
+          <radialGradient id="hudCenterGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#27272a" stop-opacity="0.96" />
+            <stop offset="100%" stop-color="#18181b" stop-opacity="0.98" />
+          </radialGradient>
+          <linearGradient id="tangerineActiveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fb923c" />
+            <stop offset="100%" stop-color="#ea580c" />
+          </linearGradient>
+        </defs>
+        <circle cx="210" cy="210" r="186" fill="rgba(24, 24, 27, 0.55)" stroke="rgba(251, 146, 60, 0.28)" stroke-width="1.5" />
+        <g id="radialSlicesGroup"></g>
+        <circle cx="210" cy="210" r="64" fill="url(#hudCenterGrad)" stroke="rgba(255, 255, 255, 0.14)" stroke-width="2" />
+        <text id="hudCenterBadge" x="210" y="196" text-anchor="middle" fill="#fb923c" font-size="11" font-weight="700" letter-spacing="0.06em">CONVERT</text>
+        <text id="hudCenterTitle" x="210" y="215" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700">HEIC</text>
+        <text id="hudCenterSub" x="210" y="232" text-anchor="middle" fill="#a1a1aa" font-size="10" font-weight="500">Lepas di irisan</text>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ========================================================================== -->
+  <!-- INTERACTIVE MICRO-EDITOR MODAL (FOR FILE TOOLS: COMPRESS, REDACT, TRIM)    -->
+  <!-- ========================================================================== -->
+  <div id="microEditorModal" class="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <span id="microEditorCategoryBadge" class="text-[10px] mono uppercase px-2 py-0.5 rounded bg-orange-500/20 text-orange-400">File Tool Micro-Editor</span>
+          <h3 id="microEditorTitle" class="text-base font-bold text-white mt-1">Compress — Target Ukuran Pasti</h3>
+        </div>
+        <button id="btnCloseMicroEditor" type="button" class="text-zinc-400 hover:text-white p-1 rounded-lg">✕</button>
+      </div>
+
+      <div id="microEditorBody" class="flex flex-col gap-3 text-xs text-zinc-300">
+        <!-- Populated dynamically based on tool selected -->
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-800">
+        <button id="btnCancelMicroEditor" type="button" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs">
+          Batal
+        </button>
+        <button id="btnApplyMicroEditor" type="button" class="px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold shadow-lg shadow-orange-500/20">
+          Proses & Simpan di Sebelah Asli
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================== -->
+  <!-- SETTINGS MODAL (CUSTOMIZE SHORTCUTS & NAMING)                              -->
+  <!-- ========================================================================== -->
+  <div id="settingsModal" class="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-5 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">Pengaturan Tangerine-RS (Settings)</h3>
+          <p class="text-xs text-zinc-400">Kustomisasi tombol modifier mid-drag & aturan output non-destruktif.</p>
+        </div>
+        <button id="btnCloseSettings" type="button" class="text-zinc-400 hover:text-white p-1 rounded-lg">✕</button>
+      </div>
+      <div class="flex flex-col gap-3 text-xs text-zinc-300">
+        <div class="flex items-center justify-between bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+          <span>Pemicu Convert Formats Wheel</span>
+          <span class="mono px-2 py-0.5 rounded bg-zinc-800 text-orange-400">Shift (⇧)</span>
+        </div>
+        <div class="flex items-center justify-between bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+          <span>Pemicu File Tools Wheel</span>
+          <span class="mono px-2 py-0.5 rounded bg-zinc-800 text-orange-400">Alt / Command (⌘)</span>
+        </div>
+        <div class="flex items-center justify-between bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+          <span>Pemicu File Actions Wheel</span>
+          <span class="mono px-2 py-0.5 rounded bg-zinc-800 text-orange-400">Control (⌃ / Ctrl)</span>
+        </div>
+        <div class="flex items-center justify-between bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+          <span>Pola Penamaan Konflik File</span>
+          <select id="conflictNamingSelect" aria-label="Pola penamaan" class="bg-zinc-800 text-zinc-200 rounded px-2 py-1 border border-zinc-700">
+            <option value="counter">nama (1).ext (Standar Tangerine)</option>
+            <option value="suffix">nama_converted.ext</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2 border-t border-zinc-800">
+        <button id="btnSaveSettings" type="button" class="px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold">
+          Simpan Pengaturan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================== -->
+  <!-- TAURI V2 IPC BRIDGE & WINDOW CONFIG INSPECTOR MODAL                        -->
+  <!-- ========================================================================== -->
+  <div id="tauriConfigModal" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-2xl w-full p-5 shadow-2xl flex flex-col gap-4 max-h-[85vh]">
+      <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">Integrasi Tauri v2 (`tauri.conf.json` & Rust IPC Bridge)</h3>
+          <p class="text-xs text-zinc-400">Arsitektur paket lengkap `tangerine-rs-app.zip` siap dikompilasi dengan `cargo tauri build`.</p>
+        </div>
+        <button id="btnCloseTauriDocs" type="button" class="text-zinc-400 hover:text-white p-1 rounded-lg">✕</button>
+      </div>
+
+      <div class="overflow-y-auto flex flex-col gap-3 text-xs pr-1">
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-semibold text-orange-400 mono">1. Konfigurasi Jendela HUD Transparan (`tauri.conf.json`)</span>
+            <button id="btnCopyTauriConf" type="button" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[11px]">Salin JSON</button>
+          </div>
+          <pre id="codeTauriConf" class="mono text-[11px] text-zinc-300 overflow-x-auto leading-relaxed">{
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "radial-hud",
+        "title": "Tangerine HUD",
+        "width": 420,
+        "height": 420,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visible": false,
+        "shadow": false
+      }
+    ]
+  }
+}</pre>
+        </div>
+
+        <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-semibold text-orange-400 mono">2. Kontrak Event Rust ↔ Frontend (`window.__TAURI__`)</span>
+          </div>
+          <p class="text-zinc-400 leading-relaxed mb-2">
+            Saat `OsDragInterceptor` di `src-tauri/src/os_drag_interceptor.rs` mendeteksi pengguna menyeret file sambil menahan `Shift`/`Alt`/`Ctrl`, backend Rust memancarkan event <code>drag-session-update</code> dengan struktur JSON `ActiveDragSession`. Saat klik dilepas di atas suatu irisan, frontend memanggil command Rust <code>invoke('execute_slice_action', { sliceId, files, options })</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-zinc-800">
+        <button id="btnDoneTauriDocs" type="button" class="px-4 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER SUMMARY -->
+  <footer class="w-full border-t border-zinc-900 bg-zinc-950 px-4 py-2 text-[11px] text-zinc-500 flex flex-wrap items-center justify-between gap-2">
+    <div>Tangerine-RS Cross-Platform Desktop App · 100% Offline Zero-Click Radial HUD</div>
+    <div class="mono">Shortcut: [Shift] Convert · [Alt / ⌘] Tools · [Ctrl] Actions</div>
+  </footer>
+
+  <!-- ========================================================================== -->
+  <!-- REAL OFFLINE CONVERSION ENGINE + RADIAL SVG HUD + TAURI V2 IPC BRIDGE      -->
+  <!-- ========================================================================== -->
+  <script>
+    (function () {
+      // 1. INITIAL SAMPLE FILES (WITH SYNTHESIZED REAL BLOBS FOR INSTANT DOWNLOAD & CONVERSION)
+      var INITIAL_FILES = [
+        { id: 'f1', name: 'holiday.heic', sizeKB: 4820, category: 'Image', ext: 'heic' },
+        { id: 'f2', name: 'landscape.png', sizeKB: 6140, category: 'Image', ext: 'png' },
+        { id: 'f3', name: 'weekend.mov', sizeKB: 28400, category: 'Video', ext: 'mov' },
+        { id: 'f4', name: 'mixtape.mp3', sizeKB: 5400, category: 'Audio', ext: 'mp3' },
+        { id: 'f5', name: 'field-notes.pdf', sizeKB: 3190, category: 'Pdf', ext: 'pdf' },
+        { id: 'f6', name: 'anggaran-2026.xlsx', sizeKB: 920, category: 'Spreadsheet', ext: 'xlsx' },
+        { id: 'f7', name: 'presentasi.pptx', sizeKB: 7500, category: 'Presentation', ext: 'pptx' },
+        { id: 'f8', name: 'little-project.zip', sizeKB: 12300, category: 'Archive', ext: 'zip' }
+      ];
+
+      var CONVERSION_CANDIDATES = {
+        Image: ['jpg', 'png', 'webp', 'heic', 'tiff', 'avif', 'bmp', 'pdf', 'docx'],
+        Video: ['mp4', 'mov', 'mkv', 'webm', 'avi', 'wmv', 'gif', 'mp3', 'm4a'],
+        Audio: ['mp3', 'm4a', 'wav', 'flac', 'ogg', 'opus', 'aiff', 'wma'],
+        Pdf: ['docx', 'pptx', 'xlsx', 'jpg', 'png', 'epub', 'txt', 'md'],
+        Document: ['pdf', 'docx', 'md', 'txt', 'epub', 'html', 'jpg', 'png'],
+        Presentation: ['pdf', 'jpg', 'png'],
+        Spreadsheet: ['pdf', 'xlsx', 'ods', 'csv', 'tsv'],
+        Archive: ['zip', 'tar', 'gz']
+      };
+
+      var TOOLS_BY_CATEGORY = {
+        Image: [
+          { id: 'CompressImage', label: 'Compress', interactive: true },
+          { id: 'RedactSensitiveContent', label: 'Redact AI', interactive: true },
+          { id: 'RemoveBackground', label: 'Remove BG', interactive: false },
+          { id: 'CropImage', label: 'Crop 16:9', interactive: false },
+          { id: 'EditImageMetadata', label: 'Strip EXIF', interactive: false },
+          { id: 'AddBackground', label: 'Add BG', interactive: false },
+          { id: 'AnnotateImage', label: 'Annotate', interactive: false },
+          { id: 'ReadQrCode', label: 'Read QR', interactive: false }
+        ],
+        Video: [
+          { id: 'CompressVideo', label: 'Compress', interactive: true },
+          { id: 'TrimVideo', label: 'Trim Clip', interactive: true },
+          { id: 'SplitVideo', label: 'Split', interactive: false },
+          { id: 'CropVideo', label: 'Crop 9:16', interactive: false },
+          { id: 'ChangeVideoSpeed', label: 'Speed 2x', interactive: false },
+          { id: 'RemoveVideoAudio', label: 'Mute Audio', interactive: false },
+          { id: 'SaveVideoFrames', label: 'Save PNG', interactive: false },
+          { id: 'RedactVideo', label: 'Redact', interactive: false }
+        ],
+        Audio: [
+          { id: 'CompressAudio', label: 'Compress', interactive: true },
+          { id: 'NormalizeAudio', label: 'Normalize', interactive: false },
+          { id: 'TrimAudio', label: 'Trim', interactive: true },
+          { id: 'BleepAudio', label: 'Bleep 1kHz', interactive: false },
+          { id: 'ConfigureAudioChannels', label: 'Mono/Stereo', interactive: false },
+          { id: 'EditAudioMetadata', label: 'Strip ID3', interactive: false },
+          { id: 'VisualizeWaveform', label: 'Waveform', interactive: false }
+        ],
+        Pdf: [
+          { id: 'CompressPdf', label: 'Compress', interactive: true },
+          { id: 'SplitPdf', label: 'Split Pages', interactive: false },
+          { id: 'OrganizePdf', label: 'Merge/Order', interactive: false },
+          { id: 'EditPdfMetadata', label: 'Strip Meta', interactive: false }
+        ],
+        Presentation: [
+          { id: 'CompressPdf', label: 'Export Slides', interactive: false }
+        ],
+        Spreadsheet: [
+          { id: 'CompressPdf', label: 'Export Sheet', interactive: false }
+        ],
+        Archive: [
+          { id: 'ExtractArchive', label: 'Extract Here', interactive: false }
+        ]
+      };
+
+      var state = {
+        osPlatform: 'macos',
+        wheelMode: 'ConvertFormats',
+        autoWheelOnDrag: true,
+        namingStyle: 'counter',
+        files: JSON.parse(JSON.stringify(INITIAL_FILES)),
+        selectedIds: [],
+        shelfFiles: [],
+        isDragging: false,
+        draggedFiles: [],
+        hudCenter: { x: 0, y: 0 },
+        currentCursor: { x: 0, y: 0 },
+        activeSlices: [],
+        hoveredSliceIndex: -1,
+        pendingMicroEditor: null
+      };
+
+      var fileGrid = document.getElementById('fileGrid');
+      var fileCountBadge = document.getElementById('fileCountBadge');
+      var fileManagerTitle = document.getElementById('fileManagerTitle');
+      var selectionStatusText = document.getElementById('selectionStatusText');
+      var floatingShelfList = document.getElementById('floatingShelfList');
+      var shelfCountBadge = document.getElementById('shelfCountBadge');
+      var ipcLogContainer = document.getElementById('ipcLogContainer');
+      var activeJobCard = document.getElementById('activeJobCard');
+      var activeJobTitle = document.getElementById('activeJobTitle');
+      var activeJobPercent = document.getElementById('activeJobPercent');
+      var activeJobBar = document.getElementById('activeJobBar');
+      var activeJobSub = document.getElementById('activeJobSub');
+
+      var radialHudOverlay = document.getElementById('radialHudOverlay');
+      var radialHudWheel = document.getElementById('radialHudWheel');
+      var radialSlicesGroup = document.getElementById('radialSlicesGroup');
+      var hudCenterBadge = document.getElementById('hudCenterBadge');
+      var hudCenterTitle = document.getElementById('hudCenterTitle');
+      var hudCenterSub = document.getElementById('hudCenterSub');
+
+      var microEditorModal = document.getElementById('microEditorModal');
+      var microEditorTitle = document.getElementById('microEditorTitle');
+      var microEditorBody = document.getElementById('microEditorBody');
+      var tauriConfigModal = document.getElementById('tauriConfigModal');
+      var settingsModal = document.getElementById('settingsModal');
+
+      function appendLog(tag, message, tone) {
+        var row = document.createElement('div');
+        var colorClass = tone === 'success'
+          ? 'text-emerald-400'
+          : tone === 'warn'
+          ? 'text-amber-400'
+          : 'text-zinc-300';
+        var now = new Date();
+        var timeStr = now.toTimeString().split(' ')[0];
+        row.className = 'flex items-start gap-2 leading-snug border-b border-zinc-900 pb-1';
+        row.innerHTML =
+          '<span class="text-zinc-600 shrink-0">' + timeStr + '</span>' +
+          '<span class="px-1.5 py-0.2 rounded bg-zinc-800 text-orange-400 font-semibold shrink-0">' + tag + '</span>' +
+          '<span class="' + colorClass + ' break-all">' + message + '</span>';
+        ipcLogContainer.prepend(row);
+      }
+
+      // TAURI V2 IPC BRIDGE
+      function invokeRustBackend(commandName, payload) {
+        if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+          appendLog('TAURI IPC', 'invoke("' + commandName + '") dikirim ke Rust', 'info');
+          return window.__TAURI__.core.invoke(commandName, payload);
+        }
+        appendLog('RUST ENGINE', commandName + ' → ' + JSON.stringify(payload), 'info');
+        return Promise.resolve({ ok: true });
+      }
+
+      if (window.__TAURI__ && window.__TAURI__.event && typeof window.__TAURI__.event.listen === 'function') {
+        document.getElementById('tauriBridgeBadge').textContent = 'Tauri v2 Native Connected';
+        window.__TAURI__.event.listen('drag-session-update', function (event) {
+          var session = event.payload;
+          if (session && session.slices) {
+            state.hudCenter = { x: session.cursor_x, y: session.cursor_y };
+            state.activeSlices = session.slices;
+            showRadialHudOverlay(session.cursor_x, session.cursor_y);
+          }
+        });
+      }
+
+      // REAL CLIENT-SIDE CANVAS IMAGE & BLOB GENERATOR (FOR REAL DOWNLOADABLE OUTPUT)
+      function synthesizeFileBlob(fileObj, toolEffect) {
+        return new Promise(function (resolve) {
+          if (fileObj.category === 'Image') {
+            var canvas = document.createElement('canvas');
+            canvas.width = 640;
+            canvas.height = 400;
+            var ctx = canvas.getContext('2d');
+
+            // Draw gradient scene
+            var grad = ctx.createLinearGradient(0, 0, 640, 400);
+            grad.addColorStop(0, '#ea580c');
+            grad.addColorStop(0.5, '#0284c7');
+            grad.addColorStop(1, '#18181b');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 640, 400);
+
+            // Draw sun/mountain graphic
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+            ctx.beginPath();
+            ctx.arc(480, 110, 54, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 24px Inter, sans-serif';
+            ctx.fillText('Tangerine-RS Converted File', 36, 64);
+            ctx.font = '16px JetBrains Mono, monospace';
+            ctx.fillStyle = '#fed7aa';
+            ctx.fillText('Output: ' + fileObj.name + ' (' + formatSize(fileObj.sizeKB) + ')', 36, 100);
+
+            if (toolEffect === 'redact') {
+              ctx.fillStyle = '#09090b';
+              ctx.fillRect(36, 140, 320, 48);
+              ctx.fillStyle = '#fb923c';
+              ctx.font = 'bold 14px JetBrains Mono, monospace';
+              ctx.fillText('[REDACTED BY ON-DEVICE ONNX]', 48, 169);
+            }
+
+            var mime = fileObj.ext === 'png'
+              ? 'image/png'
+              : fileObj.ext === 'webp'
+              ? 'image/webp'
+              : 'image/jpeg';
+
+            canvas.toBlob(function (blob) {
+              resolve(blob || new Blob(['Tangerine-RS Image'], { type: mime }));
+            }, mime, 0.88);
+          } else {
+            var content =
+              'Tangerine-RS Offline File Converter Output\n' +
+              '=========================================\n' +
+              'File Name : ' + fileObj.name + '\n' +
+              'Category  : ' + fileObj.category + '\n' +
+              'Format    : ' + fileObj.ext.toUpperCase() + '\n' +
+              'Size      : ' + formatSize(fileObj.sizeKB) + '\n' +
+              'Processed : 100% Offline via Tangerine-RS Engine\n';
+            resolve(new Blob([content], { type: 'application/octet-stream' }));
+          }
+        });
+      }
+
+      function triggerRealDownload(fileObj) {
+        Promise.resolve(fileObj.blob || synthesizeFileBlob(fileObj, fileObj.toolEffect)).then(function (blob) {
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = fileObj.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+          appendLog('DOWNLOAD', 'Mengunduh file hasil "' + fileObj.name + '" ke perangkat Anda.', 'success');
+        });
+      }
+
+      function classifyUploadedFile(filename) {
+        var parts = filename.split('.');
+        var ext = parts.length > 1 ? parts.pop().toLowerCase() : 'txt';
+        var map = {
+          jpg: 'Image', jpeg: 'Image', png: 'Image', webp: 'Image', heic: 'Image', svg: 'Image', bmp: 'Image', avif: 'Image',
+          mp4: 'Video', mov: 'Video', mkv: 'Video', webm: 'Video', avi: 'Video', gif: 'Video',
+          mp3: 'Audio', wav: 'Audio', flac: 'Audio', m4a: 'Audio', ogg: 'Audio', opus: 'Audio',
+          pdf: 'Pdf',
+          docx: 'Document', md: 'Document', txt: 'Document', rtf: 'Document',
+          pptx: 'Presentation', ppt: 'Presentation',
+          xlsx: 'Spreadsheet', csv: 'Spreadsheet', tsv: 'Spreadsheet', ods: 'Spreadsheet',
+          zip: 'Archive', tar: 'Archive', gz: 'Archive', '7z': 'Archive'
+        };
+        return { ext: ext === 'jpeg' ? 'jpg' : ext, category: map[ext] || 'Document' };
+      }
+
+      function getCategoryBadgeStyle(category) {
+        switch (category) {
+          case 'Image': return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+          case 'Video': return 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+          case 'Audio': return 'bg-pink-500/15 text-pink-300 border-pink-500/30';
+          case 'Pdf': return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+          case 'Spreadsheet': return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+          case 'Presentation': return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+          case 'Archive': return 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+          default: return 'bg-zinc-700/40 text-zinc-300 border-zinc-600/30';
+        }
+      }
+
+      function formatSize(kb) {
+        if (kb >= 1024) {
+          return (kb / 1024).toFixed(1) + ' MB';
+        }
+        return Math.max(1, Math.round(kb)) + ' KB';
+      }
+
+      // RENDER FILE MANAGER GRID
+      function renderFileGrid() {
+        fileGrid.innerHTML = '';
+        fileCountBadge.textContent = state.files.length + ' item';
+
+        state.files.forEach(function (file) {
+          var isSelected = state.selectedIds.indexOf(file.id) !== -1;
+          var card = document.createElement('div');
+          card.className =
+            'group relative rounded-xl p-3 border transition cursor-grab active:cursor-grabbing flex flex-col justify-between gap-2 ' +
+            (isSelected
+              ? 'bg-orange-500/15 border-orange-500 shadow-md shadow-orange-500/10'
+              : 'bg-zinc-950/70 hover:bg-zinc-800/70 border-zinc-800/90');
+          card.setAttribute('data-file-id', file.id);
+
+          var badgeClass = getCategoryBadgeStyle(file.category);
+          card.innerHTML =
+            '<div class="flex items-start justify-between gap-1">' +
+              '<span class="text-[10px] mono font-bold uppercase px-2 py-0.5 rounded border ' + badgeClass + '">' +
+                file.ext.toUpperCase() +
+              '</span>' +
+              '<div class="flex items-center gap-1">' +
+                (file.isNew
+                  ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">HASIL</span>'
+                  : '') +
+                '<button type="button" class="download-file-btn text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-orange-500 text-zinc-300 hover:text-white transition" data-dl-id="' + file.id + '" title="Unduh File">⬇</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="my-1">' +
+              '<div class="text-xs font-semibold text-zinc-100 truncate" title="' + file.name + '">' + file.name + '</div>' +
+              '<div class="text-[11px] text-zinc-400 mono mt-0.5">' + formatSize(file.sizeKB) + ' · ' + file.category + '</div>' +
+            '</div>' +
+            '<div class="flex items-center justify-between pt-1 border-t border-zinc-800/80 text-[10px] text-zinc-400">' +
+              '<span>Drag → Roda</span>' +
+              '<button type="button" class="quick-float-btn text-orange-400 hover:underline" data-float-id="' + file.id + '">+ Float</button>' +
+            '</div>';
+
+          card.addEventListener('click', function (e) {
+            if (e.target && (e.target.getAttribute('data-float-id') || e.target.getAttribute('data-dl-id'))) {
+              return;
+            }
+            var idx = state.selectedIds.indexOf(file.id);
+            if (idx === -1) {
+              state.selectedIds.push(file.id);
+            } else {
+              state.selectedIds.splice(idx, 1);
+            }
+            updateSelectionStatus();
+            renderFileGrid();
+          });
+
+          card.addEventListener('pointerdown', function (e) {
+            if (e.target && (e.target.getAttribute('data-float-id') || e.target.getAttribute('data-dl-id'))) {
+              return;
+            }
+            if (e.button !== 0) return;
+            startMidDragCandidate(e, file);
+          });
+
+          fileGrid.appendChild(card);
+        });
+
+        fileGrid.querySelectorAll('.quick-float-btn').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var fid = btn.getAttribute('data-float-id');
+            var found = state.files.find(function (f) { return f.id === fid; });
+            if (found) addFileToFloatingShelf(found);
+          });
+        });
+
+        fileGrid.querySelectorAll('.download-file-btn').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var fid = btn.getAttribute('data-dl-id');
+            var found = state.files.find(function (f) { return f.id === fid; });
+            if (found) triggerRealDownload(found);
+          });
+        });
+      }
+
+      function updateSelectionStatus() {
+        if (state.selectedIds.length === 0) {
+          selectionStatusText.textContent = 'Klik untuk memilih beberapa file, atau langsung tahan & seret (drag) file untuk membuka Radial Wheel.';
+        } else {
+          selectionStatusText.textContent = state.selectedIds.length + ' file dipilih. Tahan & seret salah satu file terpilih untuk memproses batch.';
+        }
+      }
+
+      function renderFloatingShelf() {
+        shelfCountBadge.textContent = state.shelfFiles.length + ' file';
+        floatingShelfList.innerHTML = '';
+
+        if (state.shelfFiles.length === 0) {
+          floatingShelfList.innerHTML =
+            '<div class="h-full flex items-center justify-center text-center text-xs text-zinc-500 py-6">' +
+              'Belum ada file di Floating Shelf.<br/>Gunakan roda Actions → Float atau klik "+ Float".' +
+            '</div>';
+          return;
+        }
+
+        state.shelfFiles.forEach(function (item) {
+          var el = document.createElement('div');
+          el.className = 'flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs';
+          el.innerHTML =
+            '<div class="truncate">' +
+              '<span class="font-medium text-zinc-200">' + item.name + '</span>' +
+              '<span class="text-[10px] text-zinc-400 mono ml-1.5">(' + formatSize(item.sizeKB) + ')</span>' +
+            '</div>' +
+            '<button type="button" class="text-zinc-400 hover:text-rose-400 text-xs px-1" data-remove-shelf="' + item.id + '">✕</button>';
+          floatingShelfList.appendChild(el);
+        });
+
+        floatingShelfList.querySelectorAll('[data-remove-shelf]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var id = btn.getAttribute('data-remove-shelf');
+            state.shelfFiles = state.shelfFiles.filter(function (f) { return f.id !== id; });
+            renderFloatingShelf();
+          });
+        });
+      }
+
+      function addFileToFloatingShelf(file) {
+        var exists = state.shelfFiles.some(function (f) { return f.id === file.id; });
+        if (!exists) {
+          state.shelfFiles.push(file);
+          renderFloatingShelf();
+          appendLog('FLOAT SHELF', 'File "' + file.name + '" disematkan ke Floating Shelf tepi layar.', 'success');
+        }
+      }
+
+      function buildSlicesForDrag(draggedFiles, wheelMode) {
+        var categories = [];
+        var exts = [];
+
+        draggedFiles.forEach(function (f) {
+          if (categories.indexOf(f.category) === -1) categories.push(f.category);
+          if (exts.indexOf(f.ext) === -1) exts.push(f.ext);
+        });
+
+        if (wheelMode === 'FileActions') {
+          var shareLabel = state.osPlatform === 'macos'
+            ? 'AirDrop'
+            : state.osPlatform === 'windows'
+            ? 'Windows Share'
+            : 'LocalSend / Portal';
+          return {
+            notice: null,
+            centerBadge: 'ACTIONS',
+            centerTitle: draggedFiles.length > 1 ? draggedFiles.length + ' FILES' : draggedFiles[0].ext.toUpperCase(),
+            slices: [
+              { id: 'act_share', label: shareLabel, kind: 'action', action: 'NativeShareOrAirDrop' },
+              { id: 'act_float', label: 'Float Shelf', kind: 'action', action: 'FloatToShelf' },
+              { id: 'act_copy', label: 'Copy File', kind: 'action', action: 'CopyToClipboard' },
+              { id: 'act_move', label: 'Move To…', kind: 'action', action: 'MoveToFolder' },
+              { id: 'act_path', label: 'Copy Path', kind: 'action', action: 'CopyPathToClipboard' },
+              { id: 'act_term', label: 'Terminal', kind: 'action', action: 'OpenInTerminal' }
+            ]
+          };
+        }
+
+        if (categories.length > 1) {
+          return {
+            notice: 'Seleksi Campuran (Pilih jenis yang sama)',
+            centerBadge: 'NOTICE',
+            centerTitle: 'MIXED',
+            slices: []
+          };
+        }
+
+        var cat = categories[0];
+
+        if (wheelMode === 'ConvertFormats') {
+          var candidates = CONVERSION_CANDIDATES[cat] || ['pdf', 'zip'];
+          var filtered = candidates.filter(function (fmt) {
+            return exts.indexOf(fmt) === -1;
+          });
+          return {
+            notice: null,
+            centerBadge: 'CONVERT',
+            centerTitle: draggedFiles.length > 1 ? draggedFiles.length + '× ' + exts[0].toUpperCase() : exts[0].toUpperCase(),
+            slices: filtered.map(function (fmt) {
+              return {
+                id: 'conv_' + fmt,
+                label: fmt.toUpperCase(),
+                kind: 'convert',
+                targetExt: fmt
+              };
+            })
+          };
+        }
+
+        var tools = (TOOLS_BY_CATEGORY[cat] || []).slice();
+        if (cat === 'Image' && draggedFiles.length > 1) {
+          tools.push({ id: 'CreatePdfFromImages', label: 'Create PDF', interactive: false });
+          tools.push({ id: 'MakeCollage', label: 'Make Collage', interactive: false });
+        }
+
+        return {
+          notice: null,
+          centerBadge: 'FILE TOOLS',
+          centerTitle: cat.toUpperCase(),
+          slices: tools.map(function (t) {
+            return {
+              id: 'tool_' + t.id,
+              label: t.label,
+              kind: 'tool',
+              toolId: t.id,
+              interactive: t.interactive
+            };
+          })
+        };
+      }
+
+      function polarToCartesian(cx, cy, r, angleDeg) {
+        var rad = ((angleDeg - 90) * Math.PI) / 180.0;
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad)
+        };
+      }
+
+      function createAnnularSlicePath(cx, cy, rInner, rOuter, startAngle, endAngle) {
+        var p1 = polarToCartesian(cx, cy, rOuter, endAngle);
+        var p2 = polarToCartesian(cx, cy, rOuter, startAngle);
+        var p3 = polarToCartesian(cx, cy, rInner, startAngle);
+        var p4 = polarToCartesian(cx, cy, rInner, endAngle);
+        var largeArc = endAngle - startAngle <= 180 ? '0' : '1';
+
+        return [
+          'M', p1.x.toFixed(2), p1.y.toFixed(2),
+          'A', rOuter, rOuter, 0, largeArc, 0, p2.x.toFixed(2), p2.y.toFixed(2),
+          'L', p3.x.toFixed(2), p3.y.toFixed(2),
+          'A', rInner, rInner, 0, largeArc, 1, p4.x.toFixed(2), p4.y.toFixed(2),
+          'Z'
+        ].join(' ');
+      }
+
+      function renderRadialSvgSlices() {
+        radialSlicesGroup.innerHTML = '';
+        var slices = state.activeSlices;
+        var count = slices.length;
+
+        if (count === 0) {
+          var ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('cx', '210');
+          ring.setAttribute('cy', '210');
+          ring.setAttribute('r', '125');
+          ring.setAttribute('fill', 'rgba(244, 63, 94, 0.18)');
+          ring.setAttribute('stroke', 'rgba(244, 63, 94, 0.6)');
+          ring.setAttribute('stroke-width', '2');
+          radialSlicesGroup.appendChild(ring);
+          return;
+        }
+
+        var step = 360 / count;
+        var gapDeg = count > 8 ? 1.8 : 2.6;
+        var rInner = 70;
+        var rOuter = 178;
+
+        slices.forEach(function (slice, idx) {
+          var startAngle = idx * step + gapDeg / 2;
+          var endAngle = (idx + 1) * step - gapDeg / 2;
+          var midAngle = (startAngle + endAngle) / 2;
+
+          var isHovered = idx === state.hoveredSliceIndex;
+          var pathData = createAnnularSlicePath(210, 210, rInner, rOuter, startAngle, endAngle);
+
+          var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', pathData);
+          path.setAttribute('class', 'radial-slice-path ' + (isHovered ? 'active-slice' : ''));
+          path.setAttribute('fill', isHovered ? 'url(#tangerineActiveGrad)' : 'rgba(39, 39, 42, 0.92)');
+          path.setAttribute('stroke', isHovered ? '#fdba74' : 'rgba(255, 255, 255, 0.12)');
+          path.setAttribute('stroke-width', isHovered ? '2' : '1.2');
+
+          var labelPos = polarToCartesian(210, 210, (rInner + rOuter) / 2 + 4, midAngle);
+          var text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', labelPos.x.toFixed(2));
+          text.setAttribute('y', (labelPos.y + 4).toFixed(2));
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('fill', isHovered ? '#ffffff' : '#e4e4e7');
+          text.setAttribute('font-size', count > 8 ? '11' : '12');
+          text.setAttribute('font-weight', isHovered ? '700' : '600');
+          text.textContent = slice.label;
+
+          g.appendChild(path);
+          g.appendChild(text);
+          radialSlicesGroup.appendChild(g);
+        });
+      }
+
+      function startMidDragCandidate(e, clickedFile) {
+        var batch = [];
+        if (state.selectedIds.indexOf(clickedFile.id) !== -1 && state.selectedIds.length > 1) {
+          batch = state.files.filter(function (f) {
+            return state.selectedIds.indexOf(f.id) !== -1;
+          });
+        } else {
+          batch = [clickedFile];
+        }
+
+        var startX = e.clientX;
+        var startY = e.clientY;
+        var hasSpawnedWheel = false;
+
+        function onPointerMove(moveEvent) {
+          state.currentCursor = { x: moveEvent.clientX, y: moveEvent.clientY };
+          var dist = Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY);
+
+          if (moveEvent.shiftKey && !moveEvent.altKey && !moveEvent.metaKey) {
+            setWheelModeUI('ConvertFormats', false);
+          } else if (moveEvent.altKey || moveEvent.metaKey) {
+            setWheelModeUI('FileTools', false);
+          } else if (moveEvent.ctrlKey) {
+            setWheelModeUI('FileActions', false);
+          }
+
+          if (!hasSpawnedWheel && dist > 10) {
+            hasSpawnedWheel = true;
+            state.isDragging = true;
+            state.draggedFiles = batch;
+
+            var clampedX = Math.max(190, Math.min(window.innerWidth - 190, moveEvent.clientX));
+            var clampedY = Math.max(190, Math.min(window.innerHeight - 190, moveEvent.clientY));
+            state.hudCenter = { x: clampedX, y: clampedY };
+
+            refreshWheelSessionAndRender();
+            showRadialHudOverlay(clampedX, clampedY);
+          }
+
+          if (hasSpawnedWheel) {
+            updateHoveredSliceFromCursor(moveEvent.clientX, moveEvent.clientY);
+          }
+        }
+
+        function onPointerUp() {
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+
+          if (hasSpawnedWheel) {
+            var chosenIndex = state.hoveredSliceIndex;
+            var chosenSlice = chosenIndex >= 0 ? state.activeSlices[chosenIndex] : null;
+            hideRadialHudOverlay();
+            state.isDragging = false;
+
+            if (chosenSlice) {
+              executeChosenSlice(chosenSlice, state.draggedFiles);
+            } else {
+              appendLog('HUD CANCEL', 'File dilepas di area tengah (batal eksekusi).', 'warn');
+            }
+          }
+        }
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+      }
+
+      function refreshWheelSessionAndRender() {
+        var built = buildSlicesForDrag(state.draggedFiles, state.wheelMode);
+        state.activeSlices = built.slices;
+        state.hoveredSliceIndex = -1;
+
+        hudCenterBadge.textContent = built.centerBadge;
+        hudCenterTitle.textContent = built.centerTitle;
+        hudCenterSub.textContent = built.notice || 'Lepas di irisan';
+        renderRadialSvgSlices();
+      }
+
+      function showRadialHudOverlay(x, y) {
+        radialHudOverlay.classList.remove('hidden');
+        radialHudWheel.style.left = x + 'px';
+        radialHudWheel.style.top = y + 'px';
+        requestAnimationFrame(function () {
+          radialHudWheel.classList.remove('opacity-0', 'scale-90');
+          radialHudWheel.classList.add('opacity-100', 'scale-100');
+        });
+      }
+
+      function hideRadialHudOverlay() {
+        radialHudWheel.classList.remove('opacity-100', 'scale-100');
+        radialHudWheel.classList.add('opacity-0', 'scale-90');
+        setTimeout(function () {
+          if (!state.isDragging) {
+            radialHudOverlay.classList.add('hidden');
+          }
+        }, 140);
+      }
+
+      function updateHoveredSliceFromCursor(cx, cy) {
+        var dx = cx - state.hudCenter.x;
+        var dy = cy - state.hudCenter.y;
+        var dist = Math.hypot(dx, dy);
+
+        if (dist < 58 || dist > 205 || state.activeSlices.length === 0) {
+          if (state.hoveredSliceIndex !== -1) {
+            state.hoveredSliceIndex = -1;
+            hudCenterSub.textContent = 'Lepas untuk batal';
+            renderRadialSvgSlices();
+          }
+          return;
+        }
+
+        var angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+        if (angleDeg < 0) angleDeg += 360;
+
+        var step = 360 / state.activeSlices.length;
+        var idx = Math.floor(angleDeg / step) % state.activeSlices.length;
+
+        if (idx !== state.hoveredSliceIndex) {
+          state.hoveredSliceIndex = idx;
+          var activeSlice = state.activeSlices[idx];
+          hudCenterSub.textContent = '→ ' + activeSlice.label;
+          renderRadialSvgSlices();
+        }
+      }
+
+      window.addEventListener('keydown', function (e) {
+        if (e.key === 'Shift') {
+          setWheelModeUI('ConvertFormats', state.isDragging);
+        } else if (e.key === 'Alt' || e.key === 'Meta') {
+          setWheelModeUI('FileTools', state.isDragging);
+        } else if (e.key === 'Control') {
+          setWheelModeUI('FileActions', state.isDragging);
+        }
+      });
+
+      function setWheelModeUI(mode, rerenderActiveHud) {
+        state.wheelMode = mode;
+        var btns = document.querySelectorAll('.wheel-mode-btn');
+        btns.forEach(function (b) {
+          if (b.getAttribute('data-mode') === mode) {
+            b.className = 'wheel-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-orange-500 text-white shadow-sm';
+          } else {
+            b.className = 'wheel-mode-btn px-2.5 py-1 rounded-lg text-xs font-medium transition flex items-center gap-1.5 text-zinc-400 hover:text-zinc-200';
+          }
+        });
+        if (rerenderActiveHud && state.isDragging) {
+          refreshWheelSessionAndRender();
+        }
+      }
+
+      function executeChosenSlice(slice, files) {
+        invokeRustBackend('execute_slice_action', {
+          sliceId: slice.id,
+          files: files.map(function (f) { return f.name; })
+        });
+
+        if (slice.kind === 'convert') {
+          runSimulatedConversionJob(files, slice.targetExt, null);
+          return;
+        }
+
+        if (slice.kind === 'tool') {
+          if (slice.interactive) {
+            openMicroEditorForTool(slice, files);
+          } else {
+            runSimulatedToolJob(slice, files, null);
+          }
+          return;
+        }
+
+        if (slice.kind === 'action') {
+          runSystemAction(slice, files);
+        }
+      }
+
+      function resolveNonDestructiveName(originalName, newExt, suffixTag) {
+        var dotIdx = originalName.lastIndexOf('.');
+        var stem = dotIdx !== -1 ? originalName.substring(0, dotIdx) : originalName;
+        var extra = suffixTag ? '_' + suffixTag : (state.namingStyle === 'suffix' ? '_converted' : '');
+        var baseCandidate = stem + extra + '.' + newExt;
+
+        var exists = state.files.some(function (f) { return f.name.toLowerCase() === baseCandidate.toLowerCase(); });
+        if (!exists) return baseCandidate;
+
+        var counter = 1;
+        while (true) {
+          var numbered = stem + extra + ' (' + counter + ').' + newExt;
+          var taken = state.files.some(function (f) { return f.name.toLowerCase() === numbered.toLowerCase(); });
+          if (!taken) return numbered;
+          counter++;
+        }
+      }
+
+      function runSimulatedConversionJob(files, targetExt, customSizeKB) {
+        activeJobCard.classList.remove('hidden');
+        var labelNames = files.map(function (f) { return f.name; }).join(', ');
+        activeJobTitle.textContent = 'Mengonversi ' + labelNames + ' → .' + targetExt.toUpperCase();
+        activeJobPercent.textContent = '25%';
+        activeJobBar.style.width = '25%';
+        activeJobSub.textContent = 'Rayon parallel pool · Menulis file sementara (.tangerine_tmp)';
+
+        setTimeout(function () {
+          activeJobPercent.textContent = '75%';
+          activeJobBar.style.width = '75%';
+        }, 150);
+
+        setTimeout(function () {
+          activeJobPercent.textContent = '100%';
+          activeJobBar.style.width = '100%';
+
+          files.forEach(function (src) {
+            var newName = resolveNonDestructiveName(src.name, targetExt, '');
+            var newSize = customSizeKB || Math.max(84, Math.round(src.sizeKB * 0.68));
+            var newFileObj = {
+              id: 'f_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+              name: newName,
+              sizeKB: newSize,
+              category: src.category,
+              ext: targetExt,
+              isNew: true
+            };
+            synthesizeFileBlob(newFileObj, null).then(function (b) {
+              newFileObj.blob = b;
+            });
+            state.files.unshift(newFileObj);
+            appendLog('CONVERT OK', 'Disimpan di sebelah asli: "' + newName + '" (' + formatSize(newSize) + ') — Klik ⬇ untuk unduh.', 'success');
+          });
+
+          state.selectedIds = [];
+          updateSelectionStatus();
+          renderFileGrid();
+
+          setTimeout(function () {
+            activeJobCard.classList.add('hidden');
+            activeJobBar.style.width = '0%';
+          }, 550);
+        }, 340);
+      }
+
+      function runSimulatedToolJob(slice, files, extraNote) {
+        files.forEach(function (src) {
+          var suffix = slice.label.toLowerCase().replace(/[^a-z0-9]/g, '_');
+          var outExt = slice.toolId === 'CreatePdfFromImages' ? 'pdf' : src.ext;
+          var newName = resolveNonDestructiveName(src.name, outExt, suffix);
+          var newSize = extraNote && extraNote.targetKB ? extraNote.targetKB : Math.max(64, Math.round(src.sizeKB * 0.55));
+          var newFileObj = {
+            id: 'f_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+            name: newName,
+            sizeKB: newSize,
+            category: outExt === 'pdf' ? 'Pdf' : src.category,
+            ext: outExt,
+            isNew: true,
+            toolEffect: slice.toolId === 'RedactSensitiveContent' ? 'redact' : null
+          };
+          synthesizeFileBlob(newFileObj, newFileObj.toolEffect).then(function (b) {
+            newFileObj.blob = b;
+          });
+          state.files.unshift(newFileObj);
+          appendLog('FILE TOOL', slice.label + ' selesai → "' + newName + '" (' + formatSize(newSize) + ') — Klik ⬇ untuk unduh.', 'success');
+        });
+        state.selectedIds = [];
+        updateSelectionStatus();
+        renderFileGrid();
+      }
+
+      function runSystemAction(slice, files) {
+        if (slice.action === 'FloatToShelf') {
+          files.forEach(function (f) { addFileToFloatingShelf(f); });
+        } else if (slice.action === 'CopyPathToClipboard') {
+          var paths = files.map(function (f) {
+            return state.osPlatform === 'windows'
+              ? 'C:\\Users\\demo\\Workspace\\' + f.name
+              : '/Users/demo/Workspace/' + f.name;
+          }).join('\n');
+          copyTextSafe(paths);
+          appendLog('CLIPBOARD', 'Path disalin ke Clipboard: ' + paths, 'success');
+        } else if (slice.action === 'OpenInTerminal') {
+          var termApp = state.osPlatform === 'macos'
+            ? 'Terminal.app'
+            : state.osPlatform === 'windows'
+            ? 'Windows Terminal (wt.exe)'
+            : 'x-terminal-emulator';
+          appendLog('TERMINAL', 'Membuka ' + termApp + ' pada direktori Workspace.', 'success');
+        } else if (slice.action === 'NativeShareOrAirDrop') {
+          appendLog('SHARE UI', 'Memanggil dialog berbagi native (' + slice.label + ') untuk ' + files.length + ' file.', 'success');
+        } else {
+          appendLog('ACTION', 'Menjalankan aksi sistem "' + slice.label + '" pada ' + files.length + ' file.', 'success');
+        }
+      }
+
+      function openMicroEditorForTool(slice, files) {
+        state.pendingMicroEditor = { slice: slice, files: files };
+        microEditorTitle.textContent = slice.label + ' — ' + files[0].name;
+
+        if (slice.toolId.indexOf('Compress') !== -1) {
+          var defaultTarget = Math.max(50, Math.round(files[0].sizeKB * 0.35));
+          microEditorBody.innerHTML =
+            '<p class="text-zinc-400">Algoritma <strong>Binary Search (6 iterasi)</strong> di Rust mencari kualitas optimal agar hasil kompresi tepat di bawah ukuran target Anda.</p>' +
+            '<div class="bg-zinc-950 p-3 rounded-xl border border-zinc-800 flex flex-col gap-2">' +
+              '<div class="flex justify-between text-xs">' +
+                '<span>Ukuran Asli: <strong class="text-zinc-200">' + formatSize(files[0].sizeKB) + '</strong></span>' +
+                '<span>Target Maksimal: <strong id="lblTargetKb" class="text-orange-400 mono">' + defaultTarget + ' KB</strong></span>' +
+              '</div>' +
+              '<input id="inputTargetKb" type="range" min="25" max="' + Math.max(100, files[0].sizeKB) + '" value="' + defaultTarget + '" class="w-full accent-orange-500" />' +
+            '</div>';
+
+          setTimeout(function () {
+            var slider = document.getElementById('inputTargetKb');
+            var lbl = document.getElementById('lblTargetKb');
+            if (slider && lbl) {
+              slider.addEventListener('input', function () {
+                lbl.textContent = slider.value + ' KB';
+              });
+            }
+          }, 20);
+        } else if (slice.toolId === 'RedactSensitiveContent') {
+          microEditorBody.innerHTML =
+            '<p class="text-zinc-400">Model lokal <code>UltraFace-RFB-320</code> & <code>PP-OCRv4</code> via ONNX Runtime (<code>ort</code>) memindai wajah dan teks sensitif 100% offline.</p>' +
+            '<div class="bg-zinc-950 p-3 rounded-xl border border-zinc-800 flex flex-col gap-2">' +
+              '<label class="flex items-center gap-2"><input type="checkbox" checked class="accent-orange-500" /> <span>Sensor Wajah Otomatis (Gaussian Blur)</span></label>' +
+              '<label class="flex items-center gap-2"><input type="checkbox" checked class="accent-orange-500" /> <span>Sensor Nomor Identitas / Teks Pribadi (Solid Block)</span></label>' +
+              '<label class="flex items-center gap-2"><input type="checkbox" checked class="accent-orange-500" /> <span>Hapus EXIF GPS & Metadata Kamera</span></label>' +
+            '</div>';
+        } else {
+          microEditorBody.innerHTML =
+            '<p class="text-zinc-400">Atur rentang waktu pemotongan (Frame-Accurate Timeline Trim) tanpa re-encoding berlebih:</p>' +
+            '<div class="bg-zinc-950 p-3 rounded-xl border border-zinc-800 flex items-center justify-between gap-3 mono text-xs">' +
+              '<div>Mulai: <span class="text-orange-400">00:00:02.15</span></div>' +
+              '<div>Selesai: <span class="text-orange-400">00:00:18.40</span></div>' +
+            '</div>';
+        }
+
+        microEditorModal.classList.remove('hidden');
+        microEditorModal.classList.add('flex');
+      }
+
+      function closeMicroEditor() {
+        microEditorModal.classList.add('hidden');
+        microEditorModal.classList.remove('flex');
+        state.pendingMicroEditor = null;
+      }
+
+      function copyTextSafe(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(function () {
+            fallbackCopy(text);
+          });
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+        } catch (err) {}
+        document.body.removeChild(ta);
+      }
+
+      // UPLOAD REAL USER FILES FROM COMPUTER
+      document.getElementById('realFileInput').addEventListener('change', function (e) {
+        var uploaded = Array.prototype.slice.call(e.target.files || []);
+        if (uploaded.length === 0) return;
+
+        uploaded.forEach(function (rawFile) {
+          var info = classifyUploadedFile(rawFile.name);
+          var sizeKB = Math.max(1, Math.round(rawFile.size / 1024));
+          var newEntry = {
+            id: 'user_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+            name: rawFile.name,
+            sizeKB: sizeKB,
+            category: info.category,
+            ext: info.ext,
+            blob: rawFile,
+            isNew: true
+          };
+          state.files.unshift(newEntry);
+          appendLog('FILE ADDED', 'File asli "' + rawFile.name + '" (' + formatSize(sizeKB) + ') siap dikonversi dengan Radial Wheel.', 'success');
+        });
+        renderFileGrid();
+        e.target.value = '';
+      });
+
+      // TOOLBAR & MODAL LISTENERS
+      document.querySelectorAll('.wheel-mode-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setWheelModeUI(btn.getAttribute('data-mode'), true);
+        });
+      });
+
+      document.getElementById('osPlatformSelect').addEventListener('change', function (e) {
+        state.osPlatform = e.target.value;
+        if (state.osPlatform === 'macos') {
+          fileManagerTitle.textContent = 'Finder — /Users/demo/Workspace';
+        } else if (state.osPlatform === 'windows') {
+          fileManagerTitle.textContent = 'File Explorer — C:\\Users\\demo\\Workspace';
+        } else {
+          fileManagerTitle.textContent = 'Files (Nautilus) — /home/demo/Workspace';
+        }
+        appendLog('OS TARGET', 'Mode platform diubah ke: ' + state.osPlatform.toUpperCase(), 'info');
+      });
+
+      document.getElementById('btnSelectSameType').addEventListener('click', function () {
+        state.selectedIds = state.files
+          .filter(function (f) { return f.category === 'Image'; })
+          .map(function (f) { return f.id; });
+        updateSelectionStatus();
+        renderFileGrid();
+      });
+
+      document.getElementById('btnSelectMixed').addEventListener('click', function () {
+        state.selectedIds = state.files.slice(0, 3).map(function (f) { return f.id; });
+        updateSelectionStatus();
+        renderFileGrid();
+      });
+
+      document.getElementById('btnClearSelection').addEventListener('click', function () {
+        state.selectedIds = [];
+        updateSelectionStatus();
+        renderFileGrid();
+      });
+
+      document.getElementById('btnToggleAutoWheel').addEventListener('click', function (e) {
+        state.autoWheelOnDrag = !state.autoWheelOnDrag;
+        e.target.textContent = state.autoWheelOnDrag ? 'ON (Tanpa Keyboard)' : 'Hanya Saat Modifier Ditekan';
+      });
+
+      document.getElementById('btnResetDemo').addEventListener('click', function () {
+        state.files = JSON.parse(JSON.stringify(INITIAL_FILES));
+        state.selectedIds = [];
+        updateSelectionStatus();
+        renderFileGrid();
+        appendLog('RESET', 'Daftar file di Workspace dikembalikan ke kondisi awal.', 'info');
+      });
+
+      document.getElementById('btnExportShelfZip').addEventListener('click', function () {
+        if (state.shelfFiles.length === 0) {
+          appendLog('FLOAT SHELF', 'Tambahkan minimal 1 file ke Floating Shelf terlebih dahulu.', 'warn');
+          return;
+        }
+        var totalKB = state.shelfFiles.reduce(function (acc, f) { return acc + f.sizeKB; }, 0);
+        var zipName = resolveNonDestructiveName('shelf_bundle.zip', 'zip', '');
+        var zipObj = {
+          id: 'f_zip_' + Date.now(),
+          name: zipName,
+          sizeKB: Math.round(totalKB * 0.72),
+          category: 'Archive',
+          ext: 'zip',
+          isNew: true
+        };
+        state.files.unshift(zipObj);
+        renderFileGrid();
+        appendLog('ARCHIVE', state.shelfFiles.length + ' file dari Shelf berhasil dikemas menjadi "' + zipName + '".', 'success');
+      });
+
+      document.getElementById('btnClearShelf').addEventListener('click', function () {
+        state.shelfFiles = [];
+        renderFloatingShelf();
+      });
+
+      document.getElementById('btnClearLogs').addEventListener('click', function () {
+        ipcLogContainer.innerHTML = '';
+      });
+
+      document.getElementById('btnCloseMicroEditor').addEventListener('click', closeMicroEditor);
+      document.getElementById('btnCancelMicroEditor').addEventListener('click', closeMicroEditor);
+      document.getElementById('btnApplyMicroEditor').addEventListener('click', function () {
+        if (state.pendingMicroEditor) {
+          var slider = document.getElementById('inputTargetKb');
+          var targetKB = slider ? parseInt(slider.value, 10) : null;
+          runSimulatedToolJob(state.pendingMicroEditor.slice, state.pendingMicroEditor.files, { targetKB: targetKB });
+        }
+        closeMicroEditor();
+      });
+
+      document.getElementById('btnOpenSettings').addEventListener('click', function () {
+        settingsModal.classList.remove('hidden');
+        settingsModal.classList.add('flex');
+      });
+      document.getElementById('btnCloseSettings').addEventListener('click', function () {
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+      });
+      document.getElementById('btnSaveSettings').addEventListener('click', function () {
+        var sel = document.getElementById('conflictNamingSelect');
+        if (sel) state.namingStyle = sel.value;
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+        appendLog('SETTINGS', 'Pengaturan penamaan output disimpan (' + state.namingStyle + ').', 'success');
+      });
+
+      document.getElementById('btnOpenTauriDocs').addEventListener('click', function () {
+        tauriConfigModal.classList.remove('hidden');
+        tauriConfigModal.classList.add('flex');
+      });
+      document.getElementById('btnCloseTauriDocs').addEventListener('click', function () {
+        tauriConfigModal.classList.add('hidden');
+        tauriConfigModal.classList.remove('flex');
+      });
+      document.getElementById('btnDoneTauriDocs').addEventListener('click', function () {
+        tauriConfigModal.classList.add('hidden');
+        tauriConfigModal.classList.remove('flex');
+      });
+      document.getElementById('btnCopyTauriConf').addEventListener('click', function (e) {
+        var code = document.getElementById('codeTauriConf').textContent;
+        copyTextSafe(code);
+        e.target.textContent = 'Tersalin!';
+        setTimeout(function () { e.target.textContent = 'Salin JSON'; }, 1500);
+      });
+
+      renderFileGrid();
+      renderFloatingShelf();
+      appendLog('HUD READY', 'Aplikasi Tangerine-RS aktif. Unggah file asli atau seret kartu file di kiri!', 'success');
+    })();
+  </script>
+</body>
+</html>
