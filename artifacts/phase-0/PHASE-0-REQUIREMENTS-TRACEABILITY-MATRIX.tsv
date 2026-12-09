@@ -1,0 +1,113 @@
+Requirement_ID	Category	Requirement	PRD_Reference	Repository_Evidence	Implementation_Status	Confidence	Gap_Description	Priority	Recommended_Phase
+REQ-001	Desktop Foundation	Application initialises a Tauri v2 runtime	PRD 4.2 L151-153	src-tauri/src/main.rs:678-696 (no tauri reference anywhere in file)	Absent	OBSERVED	main() prints a demo line and returns Ok(()); no tauri::Builder or generate_context! exists	P0	Phase 2
+REQ-002	Desktop Foundation	Build script generates Tauri context, capabilities and bundle resources	PRD 4.2 (implied); README L14	src-tauri/build.rs:1-3	Absent	OBSERVED	build.rs only prints cargo:rerun-if-changed; tauri_build::build() is never called	P0	Phase 2
+REQ-003	Desktop Foundation	tauri-build declared as a build dependency	Cargo manifest convention	src-tauri/Cargo.toml:1-81 (no [build-dependencies])	Absent	OBSERVED	tauri-build appears in Cargo.lock only as a transitive dep of the tauri crate, not of tangerine-rs	P0	Phase 2
+REQ-004	Desktop Foundation	Application runs silently as a menu bar / tray icon with no conventional main window	PRD 2.1 L20	src-tauri/tauri.conf.json:13-20 (declares 1180x760 resizable main window); no tray construction code	Absent	OBSERVED	No tray icon is created; config contradicts PRD by declaring a large main window	P1	Phase 4
+REQ-005	Desktop Foundation	macOS accessory activation policy (no Dock icon)	PRD 2.1 L20 (implied)	No activation policy code anywhere	Absent	OBSERVED	No NSApplication activation policy is set; app would appear in Dock if it launched	P1	Phase 4
+REQ-006	Desktop Foundation	Pre-warmed hidden transparent HUD window created at startup	PRD 4.2 L153	src-tauri/tauri.conf.json:21-32 (declared only)	Declared only	OBSERVED	Window is described in JSON but never instantiated because config is never consumed	P1	Phase 4
+REQ-007	Desktop Foundation	HUD window: decorations false, transparent true, alwaysOnTop true, skipTaskbar true, visible false	PRD 4.2 L153	src-tauri/tauri.conf.json:26-31	Declared only	OBSERVED	Configuration present but inert	P1	Phase 4
+REQ-008	Desktop Foundation	Frontend and backend communicate over Tauri IPC	PRD 4.2; ui/index.html:373-377	ui/index.html:531-538 invokes execute_slice_action; src-tauri/src/main.rs has no #[tauri::command]	Broken	OBSERVED	No command is registered; invoke would fail at runtime with unknown-command	P0	Phase 2
+REQ-009	Desktop Foundation	Application shutdown behaviour defined	PRD implied	None	Absent	OBSERVED	No event loop exists, so no shutdown semantics exist	P2	Phase 2
+REQ-010	Desktop Foundation	Backend emits drag-session-update events consumed by frontend	ui/index.html:373-377; PRD 4.2	ui/index.html:540-549 listens; no emit call exists in Rust	Absent	OBSERVED	Listener is registered but nothing ever emits the event	P1	Phase 4
+REQ-011	Zero-Click Interaction	Detect an in-progress file drag from Finder	PRD 2.1 L21; PRD 4.1 L138	src-tauri/src/main.rs:392-398 (MacOsDragInterceptor::start_listening body is comments)	Stub	OBSERVED	Method ignores its callback and returns Ok(())	P0	Phase 3
+REQ-012	Zero-Click Interaction	Register CGEventTap for kCGEventLeftMouseDragged	PRD 4.1 L138	src-tauri/src/main.rs:394 (comment only); core-graphics crate never imported	Absent	OBSERVED	Crate is declared in Cargo.toml:59 but has zero code references	P0	Phase 3
+REQ-013	Zero-Click Interaction	Detect modifier keys globally during a drag	PRD 3.1 L49-53	src-tauri/src/main.rs:394 (comment); frontend uses DOM shiftKey/altKey/metaKey/ctrlKey at ui/index.html:973-979	Absent	OBSERVED	No global modifier monitoring; only in-page DOM modifier state exists	P0	Phase 3
+REQ-014	Zero-Click Interaction	Acquire the dragged file paths mid-drag before mouse release	PRD 2.1 L22; PRD 4.1 L139	src-tauri/src/main.rs:400-404 (returns Ok(Vec::new()))	Stub	OBSERVED	Returns an empty vector; the pasteboard approach is asserted only in a comment	P0	Phase 3
+REQ-015	Zero-Click Interaction	Read NSPasteboardNameDrag for public.file-url entries	PRD 4.1 L139	src-tauri/src/main.rs:401-402 (comment); objc2-app-kit never imported	Absent	OBSERVED	objc2, objc2-foundation, objc2-app-kit declared at Cargo.toml:60-62 but unused	P0	Phase 3
+REQ-016	Zero-Click Interaction	Maintain a mid-drag interaction state machine	PRD 2.1; PRD 4.1	src-tauri/src/main.rs:126-136 (ActiveDragSession struct only)	Partial	OBSERVED	Struct exists but is populated only from a hard-coded demo path at main.rs:682-683	P1	Phase 4
+REQ-017	Zero-Click Interaction	Show the radial overlay at the cursor when the modifier is held mid-drag	PRD 2.1 L22; PRD 5.1 L178-179	ui/index.html:955-1019 (in-page pointer events), ui/index.html:1032-1040	Demo only	OBSERVED	Works inside the demo page but is not tied to any OS drag	P1	Phase 4
+REQ-018	Zero-Click Interaction	Execute the chosen action on mouse release over a slice	PRD 2.1 L22	ui/index.html:999-1015	Demo only	OBSERVED	Resolves hovered slice and calls a simulation; no real file operation	P1	Phase 4
+REQ-019	Zero-Click Interaction	Handle drag cancellation cleanly	PRD 2.1 (implied)	ui/index.html:1011-1013 (logs HUD CANCEL)	Demo only	OBSERVED	No native cancellation path; release in the hub centre is the only cancel	P2	Phase 4
+REQ-020	Zero-Click Interaction	Accept native drag-enter/drop on the HUD window	PRD 4.1 L142 (Windows IDropTarget); macOS equivalent implied	None	Absent	OBSERVED	No drag destination registration of any kind exists	P0	Phase 3
+REQ-021	Radial HUD	Render a circular multi-slice radial menu	PRD 2.2 L26-29	ui/index.html:885-953 (createAnnularSlicePath, renderRadialSvgSlices)	Implemented	OBSERVED	Real SVG annular-sector geometry with labels	P1	Phase 4
+REQ-022	Radial HUD	Provide a Convert Formats wheel	PRD 2.2 L32	ui/index.html:835-853; src-tauri/src/main.rs:254-282	Implemented	OBSERVED	Both frontend and backend build conversion slice lists	P1	Phase 4
+REQ-023	Radial HUD	Provide a File Tools wheel	PRD 2.2 L33	ui/index.html:423-468; src-tauri/src/main.rs:285-346	Implemented	OBSERVED	Tool lists exist per category on both sides	P1	Phase 4
+REQ-024	Radial HUD	Provide a File Actions wheel with 6 system actions	PRD 2.2 L34; PRD 3.4	ui/index.html:813-820; src-tauri/src/main.rs:349-369	Implemented	OBSERVED	Slice list is correct; the actions behind it are mostly stubs	P1	Phase 4
+REQ-025	Radial HUD	Filter slices contextually by file category	PRD 2.2 L30	ui/index.html:824-831; src-tauri/src/main.rs:208-221	Implemented	OBSERVED	Mixed-category selection suppresses slices and shows a notice	P2	Phase 4
+REQ-026	Radial HUD	Hide the source format from the conversion wheel	PRD 2.2 L30	ui/index.html:837-839; src-tauri/src/main.rs:272	Implemented	OBSERVED	Source extension is filtered out of the candidate list	P2	Phase 4
+REQ-027	Radial HUD	Pointer hit-testing to select a slice	PRD 2.2	ui/index.html:1052-1078	Implemented	OBSERVED	Angle and radius based selection with inner/outer dead zones	P2	Phase 4
+REQ-028	Radial HUD	Animate wheel appearance and hover highlight	PRD 2.2 L27-29	ui/index.html:24-34 (CSS), 934-937 (hover fill/scale)	Implemented	OBSERVED	CSS transitions and hover gradient are real	P2	Phase 4
+REQ-029	Radial HUD	Display the input file type or active wheel mode in the hub centre	PRD 2.2 L28	ui/index.html:255-257; ui/index.html:1026-1028	Implemented	OBSERVED	Centre badge, title and subtitle are updated per session	P2	Phase 4
+REQ-030	Radial HUD	Support multiple displays and Retina coordinates	PRD implied	None	Absent	OBSERVED	No scale_factor or monitor handling anywhere in Rust or JS	P2	Phase 4
+REQ-031	Conversion	Detect file type by extension and magic bytes	PRD 3.2 L57	src-tauri/src/main.rs:146-172 (extension only); infer crate declared but unused	Partial	OBSERVED	No magic-byte inspection; a renamed file is misclassified	P2	Phase 5
+REQ-032	Conversion	Convert images between formats	PRD 3.2 L61	src-tauri/src/main.rs:500-527	Partial	OBSERVED	Works for jpg/png/webp/tiff/bmp/gif/avif; HEIC input and output impossible; PDF and DOCX output impossible	P1	Phase 5
+REQ-033	Conversion	Decode HEIC/HEIF input	PRD 3.2 L61; PRD 5.1 L177	image crate 0.25.10 has no HEIC decoder; libheif-rs not a dependency	Absent	OBSERVED	The PRD's flagship example holiday.heic cannot be opened	P1	Phase 5
+REQ-034	Conversion	Encode HEIC output	PRD 3.2 L61	No HEIC encoder available in the dependency set	Absent	OBSERVED	HEIC is offered in the candidate list at main.rs:256 but cannot be produced	P2	Phase 5
+REQ-035	Conversion	Convert video formats and extract audio	PRD 3.2 L62	src-tauri/src/main.rs has no video code; ffmpeg-next not a dependency	Absent	OBSERVED	Entire video category missing despite being in PRD 4.3	P1	Phase 5+
+REQ-036	Conversion	Convert audio formats preserving basic tags	PRD 3.2 L63	No audio code; symphonia/hound/lofty declared but unused	Absent	OBSERVED	Entire audio category missing	P1	Phase 5+
+REQ-037	Conversion	Convert PDF to DOCX/PPTX/XLSX/images/EPUB/TXT/MD	PRD 3.2 L64	No PDF code; lopdf/printpdf declared but unused	Absent	OBSERVED	Entire PDF category missing	P1	Phase 5+
+REQ-038	Conversion	Convert documents (DOCX/MD/TXT/RTF/ODT/Pages)	PRD 3.2 L65	No document code; pulldown-cmark unused	Absent	OBSERVED	Entire document category missing	P2	Phase 5+
+REQ-039	Conversion	Render presentations to PDF or images	PRD 3.2 L66	No code	Absent	OBSERVED	Entire presentation category missing	P2	Phase 5+
+REQ-040	Conversion	Convert spreadsheets between table formats	PRD 3.2 L67	No code; calamine/rust_xlsxwriter/csv unused	Absent	OBSERVED	Entire spreadsheet category missing	P2	Phase 5+
+REQ-041	Conversion	Extract EPUB chapters to editable documents	PRD 3.2 L68	No code	Absent	OBSERVED	Entire e-book category missing	P3	Phase 5+
+REQ-042	Conversion	Convert subtitle formats and strip timestamps	PRD 3.2 L69	No code	Absent	OBSERVED	Entire subtitle category missing	P3	Phase 5+
+REQ-043	Conversion	Repack and extract archives (ZIP/TAR/GZIP/RAR/7Z)	PRD 3.2 L70	No code; zip/tar/flate2/sevenz-rust unused; unrar not a dependency	Absent	OBSERVED	Archive category missing; RAR support has no library at all	P2	Phase 5+
+REQ-044	Conversion	Batch-convert multiple files in parallel	PRD 3.2 L61	src-tauri/src/main.rs:490-497 (rayon par_iter)	Partial	OBSERVED	Real parallelism but images only	P2	Phase 5
+REQ-045	Conversion	Provide 275 conversion combinations	PRD 2.2 L32	No enumerable matrix exists in the repository	Unsupported	OBSERVED	Figure is not reproducible from PRD 3.2; unverifiable marketing-derived claim	P3	Phase 5
+REQ-046	File Tools	Compress image to an exact target size (KB/MB)	PRD 3.3 L77	src-tauri/src/main.rs:531-563	Implemented	OBSERVED	Real 6-iteration binary search over WebP quality; WebP output only	P2	Phase 5
+REQ-047	File Tools	Edit or strip image EXIF metadata	PRD 3.3 L78	little_exif declared at Cargo.toml:30 but never imported	Absent	OBSERVED	No metadata read/write/strip code exists	P2	Phase 5
+REQ-048	File Tools	Edit photos (exposure, contrast, saturation, filters)	PRD 3.3 L79	None	Absent	OBSERVED	No image adjustment code	P3	Phase 5+
+REQ-049	File Tools	Annotate images with shapes, arrows and text	PRD 3.3 L80	None	Absent	OBSERVED	No annotation code	P3	Phase 5+
+REQ-050	File Tools	Add background with padding, shadow and corner radius	PRD 3.3 L81	None	Absent	OBSERVED	No compositing code	P3	Phase 5+
+REQ-051	File Tools	Crop and rotate images by ratio or pixel size	PRD 3.3 L82	None; fast_image_resize declared but unused	Absent	OBSERVED	No crop or rotate code	P2	Phase 5
+REQ-052	File Tools	Redact faces and text on-device	PRD 3.3 L83	ort optional at Cargo.toml:51; local-ai-redact feature at Cargo.toml:81; never enabled or used	Absent	OBSERVED	No inference code and no model assets	P3	Phase 5+
+REQ-053	File Tools	Merge images into a multi-page PDF	PRD 3.3 L84	printpdf declared but unused	Absent	OBSERVED	No PDF writing code	P2	Phase 5
+REQ-054	File Tools	Make an image collage	PRD 3.3 L85	None	Absent	OBSERVED	No collage code	P3	Phase 5+
+REQ-055	File Tools	Remove background and read QR codes	PRD 3.3 L86	rqrr declared at Cargo.toml:31 but unused	Absent	OBSERVED	Neither capability is implemented	P3	Phase 5+
+REQ-056	File Tools	Compress video by bitrate/CRF or target size	PRD 3.3 L89	None	Absent	OBSERVED	No video processing code	P2	Phase 5+
+REQ-057	File Tools	Join multiple video clips	PRD 3.3 L90	None	Absent	OBSERVED	No video processing code	P3	Phase 5+
+REQ-058	File Tools	Trim video with frame-accurate timeline	PRD 3.3 L91	None	Absent	OBSERVED	No video processing code	P3	Phase 5+
+REQ-059	File Tools	Split video at cut points	PRD 3.3 L92	None	Absent	OBSERVED	No video processing code	P3	Phase 5+
+REQ-060	File Tools	Crop video with audio sync preserved	PRD 3.3 L93	None	Absent	OBSERVED	No video processing code	P3	Phase 5+
+REQ-061	File Tools	Change video playback speed with pitch correction	PRD 3.3 L94	None	Absent	OBSERVED	No video processing code	P3	Phase 5+
+REQ-062	File Tools	Remove audio track from video	PRD 3.3 L95	None	Absent	OBSERVED	No video processing code	P3	Phase 5+
+REQ-063	File Tools	Save full-resolution video frames as PNG	PRD 3.3 L96	None	Absent	OBSERVED	No video processing code	P3	Phase 5+
+REQ-064	File Tools	Redact regions in video	PRD 3.3 L97	None	Absent	OBSERVED	No video processing code	P4	Phase 5+
+REQ-065	File Tools	Edit video container metadata	PRD 3.3 L98	None	Absent	OBSERVED	No metadata code	P4	Phase 5+
+REQ-066	File Tools	Compress audio via bitrate and sample rate	PRD 3.3 L101	None	Absent	OBSERVED	No audio processing code	P2	Phase 5+
+REQ-067	File Tools	Edit audio ID3/Vorbis tags and cover art	PRD 3.3 L102	lofty declared at Cargo.toml:46 but unused	Absent	OBSERVED	No tag editing code	P3	Phase 5+
+REQ-068	File Tools	Normalize audio loudness to LUFS/Peak	PRD 3.3 L103	None	Absent	OBSERVED	No loudness code	P3	Phase 5+
+REQ-069	File Tools	Visualize audio waveform	PRD 3.3 L104	None	Absent	OBSERVED	No waveform code	P4	Phase 5+
+REQ-070	File Tools	Trim audio precisely	PRD 3.3 L105	None	Absent	OBSERVED	No audio processing code	P3	Phase 5+
+REQ-071	File Tools	Convert audio channels (stereo/mono, split L/R)	PRD 3.3 L106	None	Absent	OBSERVED	No audio processing code	P3	Phase 5+
+REQ-072	File Tools	Bleep audio segments with a tone overlay	PRD 3.3 L107	None	Absent	OBSERVED	No audio processing code	P4	Phase 5+
+REQ-073	File Tools	Compress PDF by optimizing structure and images	PRD 3.3 L110	None	Absent	OBSERVED	No PDF processing code	P2	Phase 5+
+REQ-074	File Tools	Edit PDF metadata (title, author, subject, keywords)	PRD 3.3 L111	None	Absent	OBSERVED	No PDF metadata code	P3	Phase 5+
+REQ-075	File Tools	Split PDF by page or range	PRD 3.3 L112	None	Absent	OBSERVED	No PDF processing code	P3	Phase 5+
+REQ-076	File Tools	Organize PDF (merge, reorder, delete pages)	PRD 3.3 L113	None	Absent	OBSERVED	No PDF processing code	P3	Phase 5+
+REQ-077	File Tools	Extract archives into a new subfolder	PRD 3.3 L114	None	Absent	OBSERVED	No archive code	P2	Phase 5+
+REQ-078	System Actions	Native Share / AirDrop via NSSharingService	PRD 3.4 L122	src-tauri/src/main.rs:652-657 (empty function with comments)	Stub	OBSERVED	trigger_native_share returns Ok(()) without doing anything	P1	Phase 5
+REQ-079	System Actions	Float: place files in a screen-edge floating shelf	PRD 3.4 L123; PRD 5.3	src-tauri/src/main.rs:590-597 (in-memory Vec only); ui/index.html:184-206 (in-page panel)	Partial	OBSERVED	No floating window exists; files never leave process memory	P1	Phase 5
+REQ-080	System Actions	Copy file objects to the system clipboard	PRD 3.4 L124	src-tauri/src/main.rs:611-613 (empty match arm)	Stub	OBSERVED	No file-object clipboard write; only text paths are supported elsewhere	P1	Phase 5
+REQ-081	System Actions	Move files via a destination picker	PRD 3.4 L125	src-tauri/src/main.rs:611-613 (empty match arm)	Stub	OBSERVED	No move implementation and no folder picker	P1	Phase 5
+REQ-082	System Actions	Copy absolute path to clipboard	PRD 3.4 L126	src-tauri/src/main.rs:579-589	Implemented	OBSERVED	Real arboard clipboard write of joined paths	P2	Phase 5
+REQ-083	System Actions	Open the file's directory in Terminal	PRD 3.4 L127	src-tauri/src/main.rs:618-626	Implemented	OBSERVED	Real open -a Terminal on macOS; iTerm2 not supported	P2	Phase 5
+REQ-084	System Actions	Support Windows and Linux implementations of all six actions	PRD 3.4 L120-127	src-tauri/src/main.rs:627-648 (cfg-gated spawn only); no COM or portal code	Absent	OBSERVED	Only terminal spawning is cfg-gated; Share/Copy/Move have no platform code	P4	Deferred
+REQ-085	Non-Functional	No outbound network connections for any file processing	PRD 6 L200	No network client in Rust source; ui/index.html:7-10 loads Tailwind and Google Fonts from CDNs	Not enforced	OBSERVED	Frontend requires network for styling; capability file cannot constrain native sockets	P1	Phase 4
+REQ-086	Non-Functional	Network sandbox entitlement removed on worker process	PRD 6 L201	No entitlements file exists	Absent	OBSERVED	No App Sandbox or entitlement configuration of any kind	P2	Phase 6
+REQ-087	Non-Functional	HUD spawn latency at most 16 ms	PRD 6 L203	No HUD window exists; CSS transition of 140-160 ms at ui/index.html:25	Unverifiable	UNVERIFIED	Cannot be measured without a running application; current animation alone exceeds the budget	P2	Phase 4
+REQ-088	Non-Functional	Idle memory footprint 25-35 MB	PRD 6 L204	No running application	Unverifiable	UNVERIFIED	A WebView2/WKWebView based app is unlikely to meet 25-35 MB; needs measurement	P3	Phase 6
+REQ-089	Non-Functional	Idle CPU usage 0.0 percent	PRD 6 L205	No running application; design requires continuous event monitoring	Unverifiable	UNVERIFIED	Physically unattainable with an active CGEventTap; target should be restated	P3	Phase 6
+REQ-090	Non-Functional	Source files are never overwritten or deleted	PRD 6 L207	src-tauri/src/main.rs:464-486	Partial	OBSERVED	Naming avoids collisions but persist() overwrites on TOCTOU race; Move action contradicts this requirement	P1	Phase 5
+REQ-091	Non-Functional	Incremental suffix on filename conflict (name (1).ext)	PRD 6 L207	src-tauri/src/main.rs:478-485	Implemented	OBSERVED	Counter loop probes existence until a free name is found	P2	Phase 5
+REQ-092	Non-Functional	Atomic output write via temp file then rename	PRD 6 L208	src-tauri/src/main.rs:508-524	Partial	OBSERVED	Uses tempfile persist() which overwrites; persist_noclobber() would be correct	P1	Phase 5
+REQ-093	Non-Functional	Incomplete output cleanup on cancellation	PRD 6 L208	No cancellation mechanism exists	Absent	OBSERVED	tempfile handles drop-cleanup but no cancellation path exists to trigger it	P2	Phase 5
+REQ-094	Non-Functional	Standard conversion completes in under 1.5 seconds	PRD 8 L221	No runnable application	Unverifiable	UNVERIFIED	Cannot be measured; no benchmark harness exists	P3	Phase 6
+REQ-095	Non-Functional	Mid-drag detection success rate above 99.5 percent	PRD 8 L222	No detection implementation exists	Unverifiable	UNVERIFIED	Cannot be measured; success criterion presupposes the unproven capability	P2	Phase 3
+REQ-096	Non-Functional	Structured logging and error diagnostics	PRD implied	None; single println! at src-tauri/src/main.rs:685-692	Absent	OBSERVED	No logging framework, no log levels, no diagnostics path	P2	Phase 3
+REQ-097	Configuration	Bundle icons present and referenced	Required for macOS packaging	src-tauri/icons does not exist; tauri.conf.json has no bundle.icon key	Absent	OBSERVED	Bundle build will fail without icons	P0	Phase 2
+REQ-098	Configuration	Bundle targets restricted to buildable platforms	README L46-48; tauri.conf.json:37	tauri.conf.json:37 lists dmg/app/msi/nsis/deb/appimage	Partial	OBSERVED	Four of six targets cannot be produced on macOS	P0	Phase 2
+REQ-099	Configuration	Content Security Policy configured for the webview	Security baseline	tauri.conf.json has no security.csp; withGlobalTauri true at line 11	Absent	OBSERVED	No CSP restriction combined with remote CDN scripts	P1	Phase 4
+REQ-100	Configuration	Capability schema reference resolves	tauri.conf / capabilities convention	capabilities/default.json:2 references ../gen/schemas/desktop-schema.json; src-tauri/gen does not exist	Broken	OBSERVED	Schema is generated by tauri_build::build(), which never runs	P1	Phase 2
+REQ-101	Configuration	Declared dependencies are actually used	Engineering hygiene	Cargo.toml:8-77; 25 of 33 direct deps have zero code references	Unsupported	OBSERVED	Inflates build time, binary size and audit surface	P1	Phase 2
+REQ-102	Configuration	Single objc2 / core-graphics major version	Dependency hygiene	Cargo.lock:3350 and 3360 (objc2 0.5.3 and 0.6.5); 884 and 897 (core-graphics 0.24 and 0.25)	Unsupported	OBSERVED	Two majors compiled; type incompatibility risk if native code mixes them	P1	Phase 3
+REQ-103	Configuration	Shortcuts customisable in Settings	PRD 3.1 L47	ui/index.html:302-321 shows static labels only; no persistence	Partial	OBSERVED	Displayed as fixed text; no capture, no rebinding, no storage	P2	Phase 4
+REQ-104	Testing	Rust unit tests for core logic	Engineering baseline	No #[test] anywhere in src-tauri/src	Absent	OBSERVED	Zero automated tests	P1	Phase 2
+REQ-105	Testing	Integration and filesystem-safety tests	Engineering baseline	No tests directory	Absent	OBSERVED	Non-destructive guarantees are untested	P1	Phase 5
+REQ-106	Testing	CI pipeline building and testing on macOS ARM64	Engineering baseline	No .github directory	Absent	OBSERVED	No continuous verification exists	P2	Phase 2
+REQ-107	Testing	Conversion fixtures and sample media	Engineering baseline	No fixtures directory	Absent	OBSERVED	No test corpus exists	P2	Phase 5
+REQ-108	Legal	LICENSE file matching the declared MIT license	Cargo.toml:6	No LICENSE file in repository	Absent	OBSERVED	Manifest declares MIT but no license text is distributed	P2	Phase 2
+REQ-109	Legal	No copied proprietary assets or branding	PRD 1 L13	No image assets exist; UI uses generic SVG icons drawn inline	Compliant	OBSERVED	No Tangerine branding or artwork was copied into the repository	P3	Ongoing
+REQ-110	Documentation	PRD tool count matches the enumerated list	PRD 2.2 L33; PRD 3.3 L72	PRD asserts 26 but enumerates 32 items; Rust enum has 33 variants	Inconsistent	OBSERVED	Three different counts across PRD prose, PRD list and code	P2	Phase 1
+REQ-111	Documentation	README accurately describes buildability	README L35-48	README claims cargo tauri dev and cargo tauri build work; neither can work as configured	Inconsistent	OBSERVED	Documentation overstates project state	P2	Phase 1
+REQ-112	Documentation	Frontend documentation references files that exist	ui/index.html:376	cites src-tauri/src/os_drag_interceptor.rs which does not exist	Inconsistent	OBSERVED	Documentation drift inside the product UI itself	P3	Phase 4
